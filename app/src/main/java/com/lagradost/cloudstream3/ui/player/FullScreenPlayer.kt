@@ -1070,6 +1070,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             shadowOverlay.isGone = isGone
             playerSkipEpisode.isClickable = !isGone
         }
+        applyPortraitButtons()
     }
 
     private fun updateLockUI() {
@@ -1157,6 +1158,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        updateUIVisibility()
 
         // If we rotate the device we need to recalculate the zoom
         val gh = playerHostView?.gestureHelper ?: return
@@ -1518,7 +1520,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
             }
 
-            addExpandButton(bottomPlayerBar)
+            addExpandButton(playerResizeBtt)
 
             playerRotateBtt.setOnClickListener {
                 onPlayerInteraction()
@@ -1659,25 +1661,45 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         )
     }
 
-    /** Adds the enlarge button on the right, just above the seek bar. */
-    private fun addExpandButton(bar: ViewGroup) {
+    /** Adds the enlarge button right next to the resize button. */
+    private fun addExpandButton(resize: View) {
         if (isLayout(TV or EMULATOR)) return
-        val button = android.widget.ImageView(bar.context).apply {
+        val row = resize.parent as? ViewGroup ?: return
+        val button = android.widget.ImageView(row.context).apply {
             setColorFilter(android.graphics.Color.WHITE)
             setPadding(8.toPx, 8.toPx, 8.toPx, 8.toPx)
             setOnClickListener {
+                if (isLocked) return@setOnClickListener
                 onPlayerInteraction()
                 autoHide()
                 toggleExpand()
             }
         }
         val params = LinearLayout.LayoutParams(44.toPx, 44.toPx).apply {
-            gravity = android.view.Gravity.END
-            marginEnd = 16.toPx
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            marginStart = 12.toPx
+            marginEnd = 12.toPx
         }
-        bar.addView(button, 0, params)
+        row.addView(button, row.indexOfChild(resize) + 1, params)
         expandButton = button
         updateExpandIcon()
+    }
+
+    /** Hides lock, speed and the episodes button in phone portrait. */
+    private fun applyPortraitButtons() {
+        if (isLayout(TV or EMULATOR)) return
+        val portrait =
+            context?.resources?.configuration?.orientation == Configuration.ORIENTATION_PORTRAIT
+        expandButton?.visibility = if (isLocked) View.GONE else View.VISIBLE
+        playerBinding?.apply {
+            playerSpeedBtt.visibility =
+                if (!portrait && playBackSpeedEnabled) View.VISIBLE else View.GONE
+            if (portrait) {
+                playerLockHolder.visibility = View.GONE
+                playerEpisodesButtonRoot.visibility = View.GONE
+                playerEpisodesButton.visibility = View.GONE
+            }
+        }
     }
 
     private fun PlayerCustomLayoutBinding.hideControlsNames() {
