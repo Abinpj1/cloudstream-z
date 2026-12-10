@@ -1695,7 +1695,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             playerSpeedBtt.visibility =
                 if (!portrait && playBackSpeedEnabled) View.VISIBLE else View.GONE
             if (portrait) {
-                playerLockHolder.visibility = View.GONE
+                // Only the Lock button. playerLockHolder holds the whole button row.
+                if (!isLocked) playerLock.visibility = View.GONE
                 playerEpisodesButtonRoot.visibility = View.GONE
                 playerEpisodesButton.visibility = View.GONE
             }

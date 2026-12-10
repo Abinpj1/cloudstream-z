@@ -2395,7 +2395,15 @@ class GeneratorPlayer : FullScreenPlayer() {
                 orientation = android.widget.LinearLayout.VERTICAL
                 setBackgroundColor(background)
                 addView(title)
-                addView(list, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+                // The list only covers the left side, so fingers can rest on the right.
+                // Rows with posters need more room than plain "Episode 1" rows.
+                val hasPosters =
+                    episodes.any { !it.poster.isNullOrBlank() || !it.description.isNullOrBlank() }
+                val share = if (hasPosters) 0.75f else 0.45f
+                val listWidth = (ctx.resources.displayMetrics.widthPixels * share).toInt()
+                addView(list, android.widget.LinearLayout.LayoutParams(listWidth, 0, 1f))
+                // Swallow touches on the empty part
+                isClickable = true
             }
             val panelParams =
                 androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-1, 0).apply {
