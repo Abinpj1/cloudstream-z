@@ -23,14 +23,23 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build APK
+      - name: Build stable APK
         run: |
           chmod +x gradlew
-          ./gradlew assemblePrereleaseDebug
+          ./gradlew assembleStableRelease
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.p12"
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          APK=$(ls app/build/outputs/apk/stable/release/*.apk | head -n 1)
+          "$TOOLS/zipalign" -f -p 4 "$APK" aligned.apk
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass pass:cloudstreamz --ks-key-alias key0 --out cloudstream-stable.apk aligned.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: cloudstream-apk
-          path: app/build/outputs/apk/prerelease/debug/*.apk
-          
+          name: cloudstream-stable
+          path: cloudstream-stable.apk
