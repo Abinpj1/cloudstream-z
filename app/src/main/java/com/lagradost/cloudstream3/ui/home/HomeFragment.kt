@@ -673,6 +673,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
     @SuppressLint("SetTextI18n")
     override fun onBindingCreated(binding: FragmentHomeBinding) {
+        // Posted so it runs after the observers below, which remove any earlier ones
+        if (isLayout(PHONE)) binding.homeRoot.post {
+            if (view != null) FeedHome.attach(this, binding.homeRoot, homeViewModel)
+        }
         context?.let { HomeChildItemAdapter.updatePosterSize(it) }
         (activity as? ComponentActivity)?.attachBackPressedCallback("HomeFragment_BackPress") {
             handleTvBackPress(this)
