@@ -584,8 +584,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     R.id.navigation_download_child,
                     R.id.navigation_download_queue
                 ) -> {
-                    navRailView.menu.findItem(R.id.navigation_downloads).isChecked = true
-                    navView.menu.findItem(R.id.navigation_downloads).isChecked = true
+                    navRailView.menu.findItem(R.id.navigation_downloads)?.let { it.isChecked = true }
+                    navView.menu.findItem(R.id.navigation_downloads)?.let { it.isChecked = true }
                 }
 
                 in listOf(
@@ -760,6 +760,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         lastNavTime = currentTime
 
         val destinationId = item.itemId
+
+        // Source is a button, not a screen
+        if (destinationId == R.id.navigation_source) {
+            com.lagradost.cloudstream3.ui.SourcePicker.show(this, navController)
+            return false
+        }
 
         // Check if we are already at the selected destination
         if (navController.currentDestination?.id == destinationId) return false
