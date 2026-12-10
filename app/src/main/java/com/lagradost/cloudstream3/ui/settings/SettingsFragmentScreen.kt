@@ -1,5 +1,10 @@
 package com.lagradost.cloudstream3.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.os.Bundle
@@ -231,42 +236,37 @@ object SettingsFragmentScreen : Screen {
                     DataStoreHelper.getCurrentAccount() ?: default
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusOutline()
-                        .clickable {
-                            activity.navigate(
-                                R.id.accountSelectActivity,
-                                Bundle().apply { putBoolean("isFromMainActivity", true) }
-                            )
-                        }
-                        .padding(
-                            vertical = MaterialTheme.padding.large,
-                            horizontal = MaterialTheme.padding.medium
-                        )
-                ) {
-                    val image =
-                        account.customImage ?: profileImages.getOrNull(account.defaultImageIndex)
-                        ?: profileImages.first()
+                val image =
+                    account.customImage ?: profileImages.getOrNull(account.defaultImageIndex)
+                    ?: profileImages.first()
 
+                // Same top bar as Home: bold title on the left, account on the right
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 12.dp, top = 40.dp, bottom = 4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.title_settings),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
                     AsyncImage(
                         contentScale = ContentScale.Crop,
                         model = image,
-                        modifier = Modifier.circleBorder(50.dp),
-                        contentDescription = null,
+                        modifier = Modifier
+                            .circleBorder(36.dp)
+                            .focusOutline()
+                            .clickable {
+                                activity.navigate(
+                                    R.id.accountSelectActivity,
+                                    Bundle().apply { putBoolean("isFromMainActivity", true) }
+                                )
+                            },
+                        contentDescription = account.name,
                     )
-                    Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
-                    Column {
-                        Text(
-                            text = account.name,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = stringResource(R.string.title_settings),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
@@ -286,7 +286,17 @@ object SettingsFragmentScreen : Screen {
                                 .nestedScroll(parentFirstScrollConnection)
                         ) {
                             screens.forEach { settingsTab ->
-                                SettingsTab(settingsTab)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                        )
+                                ) {
+                                    SettingsTab(settingsTab)
+                                }
                             }
                             BuildStamp()
                         }
