@@ -77,6 +77,10 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 ) {
     override fun pickLayout(): Int = R.layout.fragment_player
     protected open var lockRotation = true
+
+    /** Phones start in portrait. True after the user taps the enlarge button. */
+    private var isExpanded = false
+    private var expandButton: android.widget.ImageView? = null
     protected var playerBinding: PlayerCustomLayoutBinding? = null
 
     // state of player UI
@@ -436,6 +440,9 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                     if (ignoreDynamicOrientation || rotatedManually) {
                         // Restore when lock is disabled.
                         restoreOrientationWithSensor(this)
+                    } else if (!isExpanded && !isLayout(TV or EMULATOR)) {
+                        this.requestedOrientation =
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                     } else {
                         this.requestedOrientation =
                             playerHostView?.dynamicOrientation() ?: return@apply
@@ -1511,6 +1518,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
             }
 
+            addExpandButton(bottomPlayerBar)
+
             playerRotateBtt.setOnClickListener {
                 onPlayerInteraction()
                 autoHide()
@@ -1625,9 +1634,50 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
     private fun toggleRotate() {
         activity?.let {
+            // Keep the enlarge button in step with the rotate button
+            isExpanded =
+                it.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
             toggleOrientationWithSensor(it)
             rotatedManually = true
+            updateExpandIcon()
         }
+    }
+
+    private fun toggleExpand() {
+        isExpanded = !isExpanded
+        rotatedManually = false
+        activity?.requestedOrientation =
+            if (isExpanded) playerHostView?.dynamicOrientation() ?: return
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        updateExpandIcon()
+    }
+
+    private fun updateExpandIcon() {
+        expandButton?.setImageResource(
+            if (isExpanded) R.drawable.baseline_fullscreen_exit_24
+            else R.drawable.baseline_fullscreen_24
+        )
+    }
+
+    /** Adds the enlarge button on the right, just above the seek bar. */
+    private fun addExpandButton(bar: ViewGroup) {
+        if (isLayout(TV or EMULATOR)) return
+        val button = android.widget.ImageView(bar.context).apply {
+            setColorFilter(android.graphics.Color.WHITE)
+            setPadding(8.toPx, 8.toPx, 8.toPx, 8.toPx)
+            setOnClickListener {
+                onPlayerInteraction()
+                autoHide()
+                toggleExpand()
+            }
+        }
+        val params = LinearLayout.LayoutParams(44.toPx, 44.toPx).apply {
+            gravity = android.view.Gravity.END
+            marginEnd = 16.toPx
+        }
+        bar.addView(button, 0, params)
+        expandButton = button
+        updateExpandIcon()
     }
 
     private fun PlayerCustomLayoutBinding.hideControlsNames() {

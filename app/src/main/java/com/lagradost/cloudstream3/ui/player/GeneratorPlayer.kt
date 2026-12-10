@@ -240,6 +240,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun playerStatusChanged() {
+        updatePortraitEpisodes()
         super.playerStatusChanged()
         if (player.getIsPlaying()) {
             viewModel.forceClearCache = false
@@ -2304,6 +2305,111 @@ class GeneratorPlayer : FullScreenPlayer() {
             declinedTimestamp = null
             cancelAutoSkipCountdown()
             displayTimeStamp(false)
+        }
+    }
+
+    private var portraitPanel: android.widget.LinearLayout? = null
+    private var portraitShownIndex: Int? = null
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        view?.post { updatePortraitEpisodes() }
+    }
+
+    /** Series only: video on top and the episode list below it, in phone portrait. */
+    private fun updatePortraitEpisodes() {
+        try {
+            val root = view as? androidx.constraintlayout.widget.ConstraintLayout ?: return
+            val video = root.findViewById<View>(R.id.player_view) ?: return
+            val config = root.resources.configuration
+            val inPip = android.os.Build.VERSION.SDK_INT >= 24 &&
+                    activity?.isInPictureInPictureMode == true
+            val show = !isLayout(TV or EMULATOR) && !inPip && isThereEpisodes() &&
+                    config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+
+            val parentId = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+            val unset = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+            val height = if (show) {
+                (root.resources.displayMetrics.heightPixels * 0.45f).toInt()
+            } else {
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            }
+            val params =
+                video.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            if (params.height != height) {
+                params.height = height
+                params.bottomToBottom = if (show) unset else parentId
+                video.layoutParams = params
+            }
+
+            if (!show) {
+                portraitPanel?.let { root.removeView(it) }
+                portraitPanel = null
+                portraitShownIndex = null
+                return
+            }
+
+            val index = viewModel.state.generatorState?.index ?: return
+            // Already on screen and up to date
+            if (portraitPanel?.parent == root && portraitShownIndex == index) return
+            portraitPanel?.let { root.removeView(it) }
+
+            val ctx = root.context
+            val pad = (16 * ctx.resources.displayMetrics.density).toInt()
+            val background = android.util.TypedValue().also {
+                ctx.theme.resolveAttribute(R.attr.primaryBlackBackground, it, true)
+            }.data
+            val textColor = android.util.TypedValue().also {
+                ctx.theme.resolveAttribute(R.attr.textColor, it, true)
+            }.data
+            val episodes = allMeta ?: return
+
+            val title = android.widget.TextView(ctx).apply {
+                text = "Episodes  \u2022  Now playing: ${episodes.getOrNull(index)?.episode ?: ""}"
+                textSize = 18f
+                setTextColor(textColor)
+                setPadding(pad, pad, pad, pad / 2)
+            }
+            val list = RecyclerView(ctx).apply {
+                layoutManager = LinearLayoutManager(ctx)
+                setPadding(pad / 2, 0, pad / 2, pad)
+                clipToPadding = false
+            }
+            val episodeAdapter = EpisodeAdapter(
+                false,
+                { episodeClick ->
+                    if (episodeClick.action == ACTION_CLICK_DEFAULT) {
+                        isNextEpisode = false
+                        releasePlayer()
+                        episodeClick.position?.let { viewModel.loadThisEpisode(it) }
+                    }
+                },
+                { downloadClickEvent ->
+                    DownloadButtonSetup.handleDownloadClick(downloadClickEvent)
+                }
+            )
+            list.adapter = episodeAdapter
+            episodeAdapter.submitList(episodes) { list.scrollToPosition(index) }
+
+            val panel = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(background)
+                addView(title)
+                addView(list, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+            val panelParams =
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-1, 0).apply {
+                    topToBottom = R.id.player_view
+                    bottomToBottom = parentId
+                    startToStart = parentId
+                    endToEnd = parentId
+                }
+            // Index 1 keeps loading screens drawn above the list
+            root.addView(panel, 1, panelParams)
+            portraitPanel = panel
+            portraitShownIndex = index
+        } catch (e: Exception) {
+            logError(e)
         }
     }
 
