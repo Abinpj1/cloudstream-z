@@ -1729,6 +1729,21 @@ class GeneratorPlayer : FullScreenPlayer() {
         loadLink(nextLink.link, true)
     }
 
+    /** Leaving the player on a phone hands the video to the mini player. */
+    override fun onPause() {
+        val host = activity
+        val position = player.getPosition() ?: 0L
+        val link = currentSelectedLink
+        if (isRemoving && host != null && link != null && position > 0 && isLayout(PHONE)) {
+            val state = viewModel.state.generatorState
+            MiniPlayer.show(
+                host, link.first, link.second, position,
+                state?.id, viewModel.generator, state?.index ?: 0
+            )
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
         ResultFragment.updateUI()
         currentVerifyLink?.cancel()
@@ -2526,6 +2541,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun onBindingCreated(binding: FragmentPlayerBinding, savedInstanceState: Bundle?) {
+        MiniPlayer.close()
         viewModel = ViewModelProvider(this)[PlayerGeneratorViewModel::class.java]
         sync = ViewModelProvider(this)[SyncViewModel::class.java]
 
