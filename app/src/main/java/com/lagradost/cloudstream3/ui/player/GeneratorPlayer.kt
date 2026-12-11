@@ -47,6 +47,8 @@ import androidx.media3.ui.PlayerNotificationManager.MediaDescriptionAdapter
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
+import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
@@ -2339,7 +2341,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             val config = root.resources.configuration
             val inPip = android.os.Build.VERSION.SDK_INT >= 24 &&
                     activity?.isInPictureInPictureMode == true
-            val show = !isLayout(TV or EMULATOR) && !inPip && isThereEpisodes() &&
+            val show = !isLayout(TV or EMULATOR) && !inPip &&
                     config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
 
             val parentId = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
@@ -2377,6 +2379,65 @@ class GeneratorPlayer : FullScreenPlayer() {
             val textColor = android.util.TypedValue().also {
                 ctx.theme.resolveAttribute(R.attr.textColor, it, true)
             }.data
+            // Movies: title and "More like this" under the video
+            if (!isThereEpisodes()) {
+                val movie = viewModel.state.generatorState?.response ?: return
+                val column = android.widget.LinearLayout(ctx).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(pad, pad, pad, pad)
+                }
+                fun line(value: String, size: Float) = android.widget.TextView(ctx).apply {
+                    text = value
+                    textSize = size
+                    setTextColor(textColor)
+                    setPadding(0, pad / 4, 0, pad / 2)
+                }
+                column.addView(line(movie.name, 20f))
+                val similar = movie.recommendations.orEmpty().take(12)
+                if (similar.isNotEmpty()) column.addView(line("More like this", 16f))
+                val cardWidth = (ctx.resources.displayMetrics.widthPixels - pad * 4) / 3
+                similar.chunked(3).forEach { three ->
+                    val row = android.widget.LinearLayout(ctx)
+                    three.forEach { item ->
+                        val card = android.widget.LinearLayout(ctx).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            addView(android.widget.ImageView(ctx).apply {
+                                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                                loadImage(item.posterUrl, item.posterHeaders)
+                            }, android.widget.LinearLayout.LayoutParams(-1, cardWidth * 3 / 2))
+                            addView(line(item.name, 12f).apply { maxLines = 2 })
+                            setOnClickListener {
+                                // This movie moves to the mini player, then the new title opens
+                                val host = activity
+                                androidx.navigation.fragment.NavHostFragment
+                                    .findNavController(this@GeneratorPlayer).popBackStack()
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    host.loadSearchResult(item)
+                                }
+                            }
+                        }
+                        row.addView(card, android.widget.LinearLayout.LayoutParams(cardWidth, -2)
+                            .apply { marginEnd = pad })
+                    }
+                    column.addView(row)
+                }
+                val scroll = android.widget.ScrollView(ctx).apply {
+                    setBackgroundColor(background)
+                    isClickable = true
+                    addView(column)
+                }
+                val panel = android.widget.LinearLayout(ctx).apply { addView(scroll, -1, -1) }
+                root.addView(panel, 1,
+                    androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(-1, 0).apply {
+                        topToBottom = R.id.player_view
+                        bottomToBottom = parentId
+                        startToStart = parentId
+                        endToEnd = parentId
+                    })
+                portraitPanel = panel
+                portraitShownIndex = index
+                return
+            }
             val episodes = allMeta ?: return
 
             val title = android.widget.TextView(ctx).apply {
